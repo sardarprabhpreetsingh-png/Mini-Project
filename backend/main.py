@@ -1,11 +1,20 @@
-import os
+import gc
 import json
+import os
+import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+
+# Ensure project root is on sys.path so both `uvicorn backend.main:app` (from root)
+# and `uvicorn main:app` (from backend/) resolve `backend.*` imports cleanly.
+_PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
 
 from backend.config import (
     GEMINI_API_KEY,
@@ -22,36 +31,40 @@ from backend.utils.audio import (
     temporary_audio_file,
     ensure_ffmpeg_in_path
 )
-from backend.services.transcriber import transcribe_audio, get_whisper_model
+from backend.services.transcriber import transcribe_audio
 from backend.services.analyzer import analyze_speech
 from backend.services.ai_coach import generate_ai_feedback, verify_gemini_model_availability
 
-app = FastAPI(
-    title="SpeakSense API",
-    description="AI-Powered Communication Coaching & Speech Analysis",
-    version="1.0.0"
-)
 
-# Enable CORS for frontend connectivity
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
-SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
-
-
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
     ensure_ffmpeg_in_path()
     print("SpeakSense API started.")
     print(f"Whisper Model: {WHISPER_MODEL}")
     print(f"Gemini Model: {GEMINI_MODEL}")
     print(f"Gemini API configured: {'Yes' if GEMINI_API_KEY else 'No (using rule-based fallback)'}")
+    print(f"Allowed CORS origins: {CORS_ORIGINS}")
+    yield
+
+
+app = FastAPI(
+    title="SpeakSense API",
+    description="AI-Powered Communication Coaching & Speech Analysis",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# Enable CORS for local dev and deployed Vercel frontend (no unrestricted wildcards)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept", "Authorization", "Origin", "X-Requested-With"],
+)
+
+SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
+SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @app.get("/api/health")
@@ -71,7 +84,7 @@ async def health_check():
 
 
 @app.get("/api/gemini/verify")
-async def verify_gemini():
+def verify_gemini():
     """Validates real connectivity and availability of the configured Gemini model."""
     if not GEMINI_API_KEY:
         return {
@@ -85,7 +98,7 @@ async def verify_gemini():
 
 
 @app.post("/api/analyze")
-async def analyze_recording(
+def analyze_recording(
     file: UploadFile = File(...),
     custom_fillers: Optional[str] = Form(None),
 ):
@@ -159,22 +172,30 @@ async def analyze_recording(
             status_code=500,
             detail=f"An error occurred while processing your recording: {str(e)}"
         )
+    finally:
+        gc.collect()
 
 
 @app.post("/api/feedback/regenerate")
-async def regenerate_feedback(
+def regenerate_feedback(
     transcript: str = Form(...),
     analysis_json: str = Form(...)
 ):
     """
-    Regenerates AI feedback for an already transcribed recording.
+    Regenerates fresh AI feedback for an already transcribed recording.
+    Always attempts Gemini first and automatically falls back to the heuristic engine on failure.
     """
+    if not transcript or not transcript.strip():
+        raise HTTPException(status_code=400, detail="Transcript cannot be empty.")
     try:
         analysis = json.loads(analysis_json)
-        feedback = generate_ai_feedback(transcript, analysis)
-        return {"success": True, "feedback": feedback}
+        if not isinstance(analysis, dict):
+            raise ValueError("analysis_json must decode to a JSON object.")
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to regenerate feedback: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Invalid analysis payload: {str(e)}")
+
+    feedback = generate_ai_feedback(transcript.strip(), analysis)
+    return {"success": True, "feedback": feedback}
 
 
 @app.get("/api/samples")
@@ -196,9 +217,21 @@ async def list_sample_recordings():
 @app.get("/api/samples/{filename}")
 async def get_sample_audio(filename: str):
     """Streams a sample audio file."""
-    file_path = SAMPLES_DIR / filename
+    samples_root = SAMPLES_DIR.resolve()
+    file_path = (SAMPLES_DIR / filename).resolve()
+    if file_path.parent != samples_root:
+        raise HTTPException(status_code=400, detail="Invalid sample filename.")
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Sample recording not found.")
-    
-    media_type = "audio/mpeg" if file_path.suffix == ".mp3" else "audio/wav"
-    return FileResponse(path=file_path, media_type=media_type, filename=filename)
+
+    media_types = {
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".aac": "audio/aac",
+        ".ogg": "audio/ogg",
+        ".webm": "audio/webm",
+        ".flac": "audio/flac",
+    }
+    media_type = media_types.get(file_path.suffix.lower(), "application/octet-stream")
+    return FileResponse(path=file_path, media_type=media_type, filename=file_path.name)
