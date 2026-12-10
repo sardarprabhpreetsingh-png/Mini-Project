@@ -97,3 +97,17 @@ def test_real_audio_against_api_endpoint(real_speech_audio):
     assert fillers_data["total_fillers"] > 0, "API returned 0 fillers on real audio containing fillers!"
     assert len(fillers_data["breakdown"]) > 0
     assert "diagnostics" in fillers_data
+
+
+def test_metadata_errors_pyav_falls_back_to_ffmpeg(real_speech_audio, monkeypatch):
+    """
+    If PyAV raises `open() got an unexpected keyword argument 'metadata_errors'`,
+    transcribe_audio falls back to bundled FFmpeg and succeeds.
+    """
+    def broken_decode(*args, **kwargs):
+        raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+
+    monkeypatch.setattr("backend.services.transcriber.decode_audio", broken_decode)
+    result = transcribe_audio(real_speech_audio)
+    assert result["text"], "FFmpeg fallback transcription returned empty text"
+    assert result["duration"] > 0

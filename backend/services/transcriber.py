@@ -1,9 +1,11 @@
 import gc
+import subprocess
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from faster_whisper import WhisperModel
+import numpy as np
+from faster_whisper import WhisperModel, decode_audio
 
 from backend.config import (
     WHISPER_BEAM_SIZE,
@@ -21,6 +23,40 @@ DEFAULT_DISFLUENCY_PROMPT = (
     "Um, uh, erm, er, hmm, like, you know, I mean, actually, basically, sort of, ah. "
     "Transcribe all speech verbatim, including hesitations, pauses, stammering, and filler words."
 )
+
+
+def _decode_with_ffmpeg(audio_path: Path, sampling_rate: int = 16000) -> np.ndarray:
+    """Decodes audio to a 16kHz mono float32 NumPy array via bundled FFmpeg."""
+    ffmpeg_bin = ensure_ffmpeg_in_path()
+    cmd = [
+        ffmpeg_bin,
+        "-nostdin",
+        "-threads", "1",
+        "-i", str(audio_path),
+        "-f", "s16le",
+        "-ac", "1",
+        "-acodec", "pcm_s16le",
+        "-ar", str(sampling_rate),
+        "-",
+    ]
+    proc = subprocess.run(cmd, capture_output=True, check=False)
+    if proc.returncode != 0:
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"FFmpeg audio decode failed: {err or f'exit code {proc.returncode}'}")
+    return np.frombuffer(proc.stdout, dtype=np.int16).flatten().astype(np.float32) / 32768.0
+
+
+def load_audio_16k(audio_path: Path) -> np.ndarray:
+    """
+    Decodes an audio file to 16kHz mono float32 PCM.
+    Uses faster-whisper's PyAV decoder first, falling back to FFmpeg if PyAV
+    is an older version lacking `metadata_errors` or fails on a container.
+    """
+    try:
+        return decode_audio(str(audio_path), sampling_rate=16000)
+    except Exception as pyav_err:
+        print(f"PyAV decode failed ({pyav_err}); falling back to FFmpeg decoder.")
+        return _decode_with_ffmpeg(audio_path, sampling_rate=16000)
 
 
 def get_whisper_model() -> WhisperModel:
@@ -66,8 +102,19 @@ def transcribe_audio(audio_path: Path, prompt: Optional[str] = None) -> Dict[str
     prompt_to_use = prompt if (prompt and prompt.strip()) else DEFAULT_DISFLUENCY_PROMPT
 
     try:
+        audio_data = load_audio_16k(audio_path)
+        if audio_data.size == 0:
+            return {
+                "text": "",
+                "language": "en",
+                "duration": 0.0,
+                "segments": [],
+                "disfluency_prompt_applied": True,
+                "initial_prompt_used": prompt_to_use,
+            }
+
         segments_iter, info = model.transcribe(
-            str(audio_path),
+            audio_data,
             beam_size=WHISPER_BEAM_SIZE,
             initial_prompt=prompt_to_use,
             condition_on_previous_text=True,
