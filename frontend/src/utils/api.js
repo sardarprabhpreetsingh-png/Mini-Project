@@ -27,7 +27,7 @@ async function fetchWithContext(path, options = {}, timeoutMs = 30000) {
     }
     throw new Error(
       `Cannot reach SpeakSense backend at ${API_BASE}. ` +
-      `Ensure the FastAPI server is running and allows this origin (${err.message}).`
+      `Ensure the FastAPI server is running and allows this origin; if hosted on Render Free, the instance may be waking up or restarting after a memory limit crash (${err.message}).`
     );
   } finally {
     clearTimeout(timeoutId);
@@ -70,7 +70,8 @@ async function parseJsonResponse(res, fallbackMessage) {
  */
 export async function fetchHealth() {
   try {
-    const res = await fetchWithContext('/api/health', {}, 15000);
+    // Allow up to 65s for hosted free-tier cold starts (Render spin-up takes ~50s)
+    const res = await fetchWithContext('/api/health', {}, 65000);
     return await parseJsonResponse(res, 'Backend health check failed');
   } catch (err) {
     console.warn('Health check failed:', err);
@@ -106,7 +107,7 @@ export async function analyzeAudioFile({ file, customFillers = [] }) {
  */
 export async function fetchSampleList() {
   try {
-    const res = await fetchWithContext('/api/samples', {}, 15000);
+    const res = await fetchWithContext('/api/samples', {}, 65000);
     return await parseJsonResponse(res, 'Could not fetch sample list');
   } catch (err) {
     console.warn('Could not fetch sample list:', err);

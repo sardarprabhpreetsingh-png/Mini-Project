@@ -63,6 +63,16 @@ app.add_middleware(
     allow_headers=["Content-Type", "Accept", "Authorization", "Origin", "X-Requested-With"],
 )
 
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request, exc: Exception):
+    """Ensure unexpected backend exceptions return structured JSON through CORSMiddleware."""
+    print(f"Unhandled backend exception: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error while processing your request."},
+    )
+
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 

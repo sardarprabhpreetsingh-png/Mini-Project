@@ -1,12 +1,20 @@
-import os
+import gc
+import threading
 from pathlib import Path
-from typing import Dict, Any, List, Optional
-import whisper
+from typing import Any, Dict, List, Optional
 
-from backend.config import WHISPER_MODEL
+from faster_whisper import WhisperModel
+
+from backend.config import (
+    WHISPER_BEAM_SIZE,
+    WHISPER_COMPUTE_TYPE,
+    WHISPER_CPU_THREADS,
+    WHISPER_MODEL,
+)
 from backend.utils.audio import ensure_ffmpeg_in_path
 
-_cached_model = None
+_cached_model: Optional[WhisperModel] = None
+_model_lock = threading.Lock()
 
 # Disfluency-preserving prompt to prevent Whisper from smoothing over spoken fillers and hesitations
 DEFAULT_DISFLUENCY_PROMPT = (
@@ -14,20 +22,33 @@ DEFAULT_DISFLUENCY_PROMPT = (
     "Transcribe all speech verbatim, including hesitations, pauses, stammering, and filler words."
 )
 
-def get_whisper_model():
-    """Lazily load and cache the Whisper model in memory."""
+
+def get_whisper_model() -> WhisperModel:
+    """Lazily load and cache a single CPU int8 faster-whisper model instance in memory."""
     global _cached_model
     ensure_ffmpeg_in_path()
     if _cached_model is None:
-        print(f"Loading Whisper model '{WHISPER_MODEL}'...")
-        _cached_model = whisper.load_model(WHISPER_MODEL)
-        print("Whisper model loaded successfully.")
+        with _model_lock:
+            if _cached_model is None:
+                print(
+                    f"Loading faster-whisper model '{WHISPER_MODEL}' "
+                    f"(device=cpu, compute_type={WHISPER_COMPUTE_TYPE}, cpu_threads={WHISPER_CPU_THREADS})..."
+                )
+                _cached_model = WhisperModel(
+                    WHISPER_MODEL,
+                    device="cpu",
+                    compute_type=WHISPER_COMPUTE_TYPE,
+                    cpu_threads=WHISPER_CPU_THREADS,
+                    num_workers=1,
+                )
+                gc.collect()
+                print("faster-whisper model loaded successfully.")
     return _cached_model
 
 
 def transcribe_audio(audio_path: Path, prompt: Optional[str] = None) -> Dict[str, Any]:
     """
-    Transcribes audio file using Whisper.
+    Transcribes an audio file using faster-whisper (CPU int8).
     Preserves disfluencies and hesitations (um, uh, erm, etc.) using an initial prompt.
     Returns:
     {
@@ -45,46 +66,49 @@ def transcribe_audio(audio_path: Path, prompt: Optional[str] = None) -> Dict[str
     prompt_to_use = prompt if (prompt and prompt.strip()) else DEFAULT_DISFLUENCY_PROMPT
 
     try:
-        # Transcribe with disfluency prompt and word/segment timestamps
-        transcribe_kwargs = {
-            "fp16": False,  # CPU / Apple Silicon friendly
-            "verbose": False,
-            "initial_prompt": prompt_to_use,
-            "condition_on_previous_text": True,
-        }
-
-        # carry_initial_prompt is supported in whisper >= 2024
-        try:
-            result = model.transcribe(str(audio_path), carry_initial_prompt=True, **transcribe_kwargs)
-        except TypeError:
-            result = model.transcribe(str(audio_path), **transcribe_kwargs)
+        segments_iter, info = model.transcribe(
+            str(audio_path),
+            beam_size=WHISPER_BEAM_SIZE,
+            initial_prompt=prompt_to_use,
+            condition_on_previous_text=True,
+            vad_filter=False,
+        )
 
         segments_data: List[Dict[str, Any]] = []
+        text_parts: List[str] = []
         duration = 0.0
 
-        for seg in result.get("segments", []):
-            start = round(float(seg.get("start", 0.0)), 2)
-            end = round(float(seg.get("end", 0.0)), 2)
-            text = seg.get("text", "").strip()
+        for idx, seg in enumerate(segments_iter):
+            start = round(float(getattr(seg, "start", 0.0) or 0.0), 2)
+            end = round(float(getattr(seg, "end", 0.0) or 0.0), 2)
+            seg_text = (getattr(seg, "text", "") or "").strip()
+            if seg_text:
+                text_parts.append(seg_text)
             segments_data.append({
-                "id": seg.get("id", len(segments_data)),
+                "id": getattr(seg, "id", idx),
                 "start": start,
                 "end": end,
-                "text": text
+                "text": seg_text,
             })
             if end > duration:
                 duration = end
 
-        full_text = result.get("text", "").strip()
+        if duration <= 0.0:
+            duration = float(getattr(info, "duration", 0.0) or 0.0)
+
+        full_text = " ".join(text_parts).strip()
+        detected_language = getattr(info, "language", None) or "en"
 
         return {
             "text": full_text,
-            "language": result.get("language", "en"),
+            "language": detected_language,
             "duration": round(duration, 2),
             "segments": segments_data,
             "disfluency_prompt_applied": True,
-            "initial_prompt_used": prompt_to_use
+            "initial_prompt_used": prompt_to_use,
         }
     except Exception as e:
         print(f"Transcription error: {e}")
         raise RuntimeError(f"Speech-to-text transcription failed: {str(e)}")
+    finally:
+        gc.collect()
