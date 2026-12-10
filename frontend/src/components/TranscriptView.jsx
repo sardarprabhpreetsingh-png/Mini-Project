@@ -117,11 +117,11 @@ export default function TranscriptView({ transcript, segments = [], fillers = {}
             width: '32px',
             height: '32px',
             borderRadius: '8px',
-            background: 'rgba(99, 102, 241, 0.15)',
+            background: 'var(--bg-accent-soft)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#A5B4FC'
+            color: 'var(--text-accent)'
           }}>
             <MessageSquare size={18} />
           </div>
@@ -150,17 +150,17 @@ export default function TranscriptView({ transcript, segments = [], fillers = {}
             ● Repetitions ({repetitions?.consecutive_repeats_count ?? 0})
           </button>
 
-          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius-sm)', padding: '2px' }}>
+          <div style={{ display: 'flex', background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-sm)', padding: '2px', border: '1px solid var(--border-subtle)' }}>
             <button
               className={`btn btn-sm ${viewMode === 'full' ? 'btn-secondary' : ''}`}
-              style={{ padding: '4px 10px', fontSize: '0.75rem', background: viewMode === 'full' ? 'var(--bg-elevated)' : 'transparent' }}
+              style={{ padding: '4px 10px', fontSize: '0.75rem', background: viewMode === 'full' ? 'var(--bg-elevated)' : 'transparent', color: 'var(--text-primary)' }}
               onClick={() => setViewMode('full')}
             >
               Full
             </button>
             <button
               className={`btn btn-sm ${viewMode === 'segments' ? 'btn-secondary' : ''}`}
-              style={{ padding: '4px 10px', fontSize: '0.75rem', background: viewMode === 'segments' ? 'var(--bg-elevated)' : 'transparent' }}
+              style={{ padding: '4px 10px', fontSize: '0.75rem', background: viewMode === 'segments' ? 'var(--bg-elevated)' : 'transparent', color: 'var(--text-primary)' }}
               onClick={() => setViewMode('segments')}
             >
               Timestamps
@@ -172,7 +172,7 @@ export default function TranscriptView({ transcript, segments = [], fillers = {}
             onClick={copyToClipboard}
             title="Copy transcript text to clipboard"
           >
-            {copied ? <Check size={14} style={{ color: '#34D399' }} /> : <Copy size={14} />}
+            {copied ? <Check size={14} style={{ color: 'var(--status-success-text)' }} /> : <Copy size={14} />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
@@ -191,14 +191,14 @@ export default function TranscriptView({ transcript, segments = [], fillers = {}
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.75rem',
                   padding: '2px 6px',
-                  background: 'rgba(255,255,255,0.06)',
+                  background: 'var(--bg-accent-soft)',
                   borderRadius: '4px',
-                  color: '#A5B4FC',
+                  color: 'var(--text-accent)',
                   flexShrink: 0
                 }}>
                   {formatTimestamp(seg.start)} - {formatTimestamp(seg.end)}
                 </span>
-                <span style={{ fontSize: '0.95rem', color: '#E2E8F0' }}>
+                <span style={{ fontSize: '0.95rem', color: 'var(--text-body)' }}>
                   {renderHighlightedText(seg.text)}
                 </span>
               </div>

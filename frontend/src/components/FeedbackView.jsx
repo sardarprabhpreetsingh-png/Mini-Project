@@ -12,7 +12,13 @@ import {
 } from 'lucide-react';
 import { regenerateAIFeedback } from '../utils/api';
 
-export default function FeedbackView({ feedback, transcript, analysis, onFeedbackUpdated }) {
+export default function FeedbackView({
+  feedback,
+  transcript,
+  analysis,
+  onFeedbackUpdated,
+  allowRegenerate = true,
+}) {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -69,26 +75,28 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
             {engineLabel}
           </span>
 
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={handleRegenerate}
-            disabled={isRegenerating}
-            title="Re-run Gemini coaching synthesis (with automatic heuristic fallback)"
-          >
-            <RefreshCw size={14} className={isRegenerating ? 'spin-icon' : ''} style={{ animation: isRegenerating ? 'spin 1s linear infinite' : 'none' }} />
-            <span>{isRegenerating ? 'Regenerating...' : 'Regenerate'}</span>
-          </button>
+          {allowRegenerate && (
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={handleRegenerate}
+              disabled={isRegenerating}
+              title="Re-run Gemini coaching synthesis (with automatic heuristic fallback)"
+            >
+              <RefreshCw size={14} className={isRegenerating ? 'spin-icon' : ''} style={{ animation: isRegenerating ? 'spin 1s linear infinite' : 'none' }} />
+              <span>{isRegenerating ? 'Regenerating...' : 'Regenerate'}</span>
+            </button>
+          )}
         </div>
       </div>
 
       {!isAI ? (
         <div style={{
-          background: 'rgba(59, 130, 246, 0.08)',
+          background: 'var(--info-bg)',
           border: '1px solid rgba(59, 130, 246, 0.25)',
           borderRadius: 'var(--radius-sm)',
           padding: '10px 16px',
           fontSize: '0.82rem',
-          color: '#93C5FD',
+          color: 'var(--status-info-soft)',
           display: 'flex',
           flexDirection: 'column',
           gap: '4px',
@@ -106,12 +114,12 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
         </div>
       ) : feedback?.notice ? (
         <div style={{
-          background: 'rgba(99, 102, 241, 0.08)',
-          border: '1px solid rgba(99, 102, 241, 0.25)',
+          background: 'var(--bg-accent-soft)',
+          border: '1px solid var(--border-accent)',
           borderRadius: 'var(--radius-sm)',
           padding: '10px 16px',
           fontSize: '0.82rem',
-          color: '#C7D2FE',
+          color: 'var(--text-accent-strong)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
@@ -128,7 +136,7 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
           border: '1px solid rgba(239, 68, 68, 0.3)',
           borderRadius: 'var(--radius-sm)',
           padding: '10px 16px',
-          color: '#F87171',
+          color: 'var(--status-danger-text)',
           fontSize: '0.85rem',
           marginBottom: '20px'
         }}>
@@ -141,10 +149,10 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
           <Quote size={28} style={{ color: 'var(--accent-primary)', flexShrink: 0, opacity: 0.8 }} />
           <div>
-            <h4 style={{ fontSize: '1.05rem', color: '#A5B4FC', marginBottom: '6px' }}>
+            <h4 style={{ fontSize: '1.05rem', color: 'var(--text-accent)', marginBottom: '6px' }}>
               Executive Coach Summary
             </h4>
-            <p style={{ fontSize: '1rem', color: '#F1F5F9', lineHeight: 1.6 }}>
+            <p style={{ fontSize: '1rem', color: 'var(--text-primary)', lineHeight: 1.6 }}>
               {feedback?.summary}
             </p>
           </div>
@@ -164,18 +172,18 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#34D399'
+              color: 'var(--status-success-text)'
             }}>
               <CheckCircle2 size={16} />
             </div>
-            <h4 style={{ fontSize: '1.1rem', color: '#34D399' }}>Key Strengths</h4>
+            <h4 style={{ fontSize: '1.1rem', color: 'var(--status-success-text)' }}>Key Strengths</h4>
           </div>
 
           <ul className="feedback-list">
             {(feedback?.strengths || []).map((s, idx) => (
               <li key={idx} className="feedback-item">
-                <span className="feedback-item-icon" style={{ color: '#34D399' }}>✓</span>
-                <span style={{ color: '#E2E8F0' }}>{s}</span>
+                <span className="feedback-item-icon" style={{ color: 'var(--status-success-text)' }}>✓</span>
+                <span>{s}</span>
               </li>
             ))}
           </ul>
@@ -192,18 +200,18 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#FBBF24'
+              color: 'var(--status-warning-text)'
             }}>
               <AlertTriangle size={16} />
             </div>
-            <h4 style={{ fontSize: '1.1rem', color: '#FBBF24' }}>Areas to Improve</h4>
+            <h4 style={{ fontSize: '1.1rem', color: 'var(--status-warning-text)' }}>Areas to Improve</h4>
           </div>
 
           <ul className="feedback-list">
             {(feedback?.weaknesses || []).map((w, idx) => (
               <li key={idx} className="feedback-item">
-                <span className="feedback-item-icon" style={{ color: '#FBBF24' }}>▲</span>
-                <span style={{ color: '#E2E8F0' }}>{w}</span>
+                <span className="feedback-item-icon" style={{ color: 'var(--status-warning-text)' }}>▲</span>
+                <span>{w}</span>
               </li>
             ))}
           </ul>
@@ -215,11 +223,11 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
         <div className="ai-two-col" style={{ marginBottom: '24px' }}>
           {(feedback?.delivery_assessment || feedback?.structure_and_clarity) && (
             <div className="glass-card">
-              <h4 style={{ fontSize: '1.05rem', color: '#A5B4FC', marginBottom: '12px' }}>
+              <h4 style={{ fontSize: '1.05rem', color: 'var(--text-accent)', marginBottom: '12px' }}>
                 Delivery & Communication Assessment
               </h4>
               {feedback?.delivery_assessment && (
-                <p style={{ fontSize: '0.9rem', color: '#E2E8F0', lineHeight: 1.6, marginBottom: '10px' }}>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-body)', lineHeight: 1.6, marginBottom: '10px' }}>
                   {feedback.delivery_assessment}
                 </p>
               )}
@@ -233,14 +241,14 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
 
           {feedback?.personalized_recommendations && feedback.personalized_recommendations.length > 0 && (
             <div className="glass-card">
-              <h4 style={{ fontSize: '1.05rem', color: '#38BDF8', marginBottom: '12px' }}>
+              <h4 style={{ fontSize: '1.05rem', color: 'var(--status-info-text)', marginBottom: '12px' }}>
                 Presentation & Coaching Recommendations
               </h4>
               <ul className="feedback-list">
                 {feedback.personalized_recommendations.map((rec, idx) => (
                   <li key={idx} className="feedback-item">
-                    <ArrowRight size={15} className="feedback-item-icon" style={{ color: '#38BDF8', marginTop: '3px' }} />
-                    <span style={{ color: '#E2E8F0' }}>{rec}</span>
+                    <ArrowRight size={15} className="feedback-item-icon" style={{ color: 'var(--status-info-text)', marginTop: '3px' }} />
+                    <span>{rec}</span>
                   </li>
                 ))}
               </ul>
@@ -257,11 +265,11 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
               width: '28px',
               height: '28px',
               borderRadius: '8px',
-              background: 'rgba(99, 102, 241, 0.15)',
+              background: 'var(--bg-accent-soft)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#A5B4FC'
+              color: 'var(--text-accent)'
             }}>
               <Dumbbell size={16} />
             </div>
@@ -276,12 +284,12 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
                     width: '20px',
                     height: '20px',
                     borderRadius: '50%',
-                    background: 'rgba(99, 102, 241, 0.25)',
+                    background: 'var(--bg-accent-soft)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '0.75rem',
-                    color: '#C7D2FE'
+                    color: 'var(--text-accent-strong)'
                   }}>
                     {idx + 1}
                   </span>
@@ -319,14 +327,14 @@ export default function FeedbackView({ feedback, transcript, analysis, onFeedbac
             {feedback.rephrasing_suggestions.map((rep, idx) => (
               <div key={idx} className="rephrase-card">
                 <div>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#F87171', fontWeight: 600, marginBottom: '4px' }}>
+                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--status-danger-text)', fontWeight: 600, marginBottom: '4px' }}>
                     Spoken Phrase
                   </div>
                   <div className="rephrase-orig">"{rep.original}"</div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#34D399', fontWeight: 600, marginBottom: '4px' }}>
+                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--status-success-text)', fontWeight: 600, marginBottom: '4px' }}>
                     Polished Delivery
                   </div>
                   <div className="rephrase-better">"{rep.improved}"</div>

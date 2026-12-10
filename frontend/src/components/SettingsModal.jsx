@@ -53,11 +53,11 @@ export default function SettingsModal({
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              background: 'rgba(99, 102, 241, 0.2)',
+              background: 'var(--bg-accent-soft)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#A5B4FC'
+              color: 'var(--text-accent)'
             }}>
               <Sliders size={18} />
             </div>
@@ -86,11 +86,11 @@ export default function SettingsModal({
             onChange={(e) => setNewWord(e.target.value)}
             style={{
               flex: 1,
-              background: 'rgba(0, 0, 0, 0.3)',
+              background: 'var(--bg-input)',
               border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-sm)',
               padding: '10px 14px',
-              color: '#FFFFFF',
+              color: 'var(--text-primary)',
               fontFamily: 'var(--font-body)',
               fontSize: '0.9rem'
             }}
@@ -109,8 +109,9 @@ export default function SettingsModal({
           maxHeight: '220px',
           overflowY: 'auto',
           padding: '12px',
-          background: 'rgba(0,0,0,0.2)',
+          background: 'var(--bg-surface-subtle)',
           borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--border-subtle)',
           marginBottom: '24px'
         }}>
           {fillers.map((word) => (
@@ -125,9 +126,9 @@ export default function SettingsModal({
                 padding: '6px 12px',
                 borderRadius: 'var(--radius-full)',
                 fontSize: '0.82rem',
-                border: '1px solid rgba(99, 102, 241, 0.4)',
-                background: 'rgba(99, 102, 241, 0.18)',
-                color: '#C7D2FE',
+                border: '1px solid var(--border-accent)',
+                background: 'var(--bg-accent-soft)',
+                color: 'var(--text-accent-strong)',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease'
               }}

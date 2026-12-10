@@ -331,7 +331,7 @@ export default function AudioUpload({ onAnalyze, samples = [], customFillers = [
             border: '1px solid rgba(239, 68, 68, 0.3)',
             borderRadius: 'var(--radius-sm)',
             padding: '12px 16px',
-            color: '#FCA5A5',
+            color: 'var(--status-danger-soft)',
             fontSize: '0.9rem',
             display: 'flex',
             alignItems: 'center',
@@ -436,11 +436,11 @@ export default function AudioUpload({ onAnalyze, samples = [], customFillers = [
               width: '42px',
               height: '42px',
               borderRadius: '10px',
-              background: 'rgba(99, 102, 241, 0.15)',
+              background: 'var(--bg-accent-soft)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#A5B4FC'
+              color: 'var(--text-accent)'
             }}>
               <FileAudio size={22} />
             </div>
@@ -466,11 +466,11 @@ export default function AudioUpload({ onAnalyze, samples = [], customFillers = [
               {playbackError && (
                 <div style={{
                   marginTop: '8px',
-                  background: 'rgba(239, 68, 68, 0.1)',
+                  background: 'var(--danger-bg)',
                   border: '1px solid rgba(239, 68, 68, 0.3)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '8px 12px',
-                  color: '#FCA5A5',
+                  color: 'var(--status-danger-text)',
                   fontSize: '0.82rem',
                   display: 'flex',
                   alignItems: 'center',

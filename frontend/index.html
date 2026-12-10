@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SpeakSense — AI-Powered Communication Coaching</title>
     <meta name="description" content="Measurable speech intelligence, Whisper transcription, speaking pace (WPM), filler word detection, and personalized AI coaching." />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('speaksense-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

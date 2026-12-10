@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Gauge,
   ShieldAlert,
@@ -9,21 +9,55 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
-  BarChart3
+  BarChart3,
+  ArrowLeft,
+  Pencil,
+  Check,
+  X,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import MetricCard from './MetricCard';
 import TranscriptView from './TranscriptView';
 import FeedbackView from './FeedbackView';
 import { exportReportAsMarkdown } from '../utils/exportReport';
 
-export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated }) {
+export default function Dashboard({
+  result,
+  audioUrl,
+  onReset,
+  onFeedbackUpdated,
+  historySession = null,
+  onBackToHistory = null,
+  onRenameSession = null,
+  onDeleteSession = null,
+}) {
   if (!result) return null;
 
+  const isHistoryView = Boolean(historySession);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [titleInput, setTitleInput] = useState(historySession?.title || '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const { filename, transcript, segments, analysis, feedback } = result;
-  const { score, pacing, fillers, pauses, repetitions, duration_formatted, word_count } = analysis;
+  const { score, pacing, fillers, pauses, repetitions, duration_formatted, word_count } = analysis || {};
 
   const handleDownload = () => {
     exportReportAsMarkdown(result);
+  };
+
+  const handleSaveRename = async (e) => {
+    e.preventDefault();
+    const trimmed = titleInput.trim();
+    if (!trimmed || !historySession || !onRenameSession) return;
+    await onRenameSession(historySession.id, trimmed);
+    setIsRenaming(false);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!historySession || !onDeleteSession) return;
+    await onDeleteSession(historySession.id);
+    setConfirmDelete(false);
   };
 
   const fillerBreakdown = fillers?.breakdown || {};
@@ -32,49 +66,134 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
 
   const frequentWords = repetitions?.frequent_words || {};
   const hasFrequentWords = Object.keys(frequentWords).length > 0;
+  const hasScore = typeof score?.score === 'number';
 
   return (
-    <div style={{ paddingBottom: '60px' }}>
+    <div style={{ paddingBottom: '60px', paddingTop: isHistoryView ? '8px' : '24px' }}>
+      {/* Saved History Header Bar */}
+      {isHistoryView && (
+        <div className="glass-card history-detail-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onBackToHistory}
+            >
+              <ArrowLeft size={15} />
+              <span>Back to Speech History</span>
+            </button>
+
+            <div style={{ minWidth: 0, flex: 1 }}>
+              {isRenaming ? (
+                <form className="history-rename-form" onSubmit={handleSaveRename} style={{ marginBottom: 0 }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    autoFocus
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" title="Save title">
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setTitleInput(historySession.title);
+                      setIsRenaming(false);
+                    }}
+                    title="Cancel"
+                  >
+                    <X size={14} />
+                  </button>
+                </form>
+              ) : (
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                    {historySession.title}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Saved on {new Date(historySession.createdAt).toLocaleString()} • Audio file not stored locally
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {!isRenaming && onRenameSession && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setTitleInput(historySession.title);
+                  setIsRenaming(true);
+                }}
+              >
+                <Pencil size={14} />
+                <span>Rename</span>
+              </button>
+            )}
+            {onDeleteSession && (
+              <button
+                type="button"
+                className="btn btn-danger-ghost btn-sm"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 size={14} />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Top Score Banner */}
       <div className="score-banner">
         <div className="score-circle-wrap">
-          <div
-            className="score-radial"
-            style={{ '--score-pct': score?.score || 75 }}
-          >
-            <div className="score-radial-inner">
-              <span className="score-num">{score?.score || 75}</span>
-              <span className="score-max">/ 100</span>
+          {hasScore && (
+            <div
+              className="score-radial"
+              style={{ '--score-pct': score.score }}
+            >
+              <div className="score-radial-inner">
+                <span className="score-num">{score.score}</span>
+                <span className="score-max">/ 100</span>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="score-meta">
             <span className={`badge badge-${score?.color || 'success'}`} style={{ marginBottom: '8px' }}>
               {score?.badge || 'Speech Performance'}
             </span>
-            <h2>{score?.level || 'Proficient'} Communication</h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '420px' }}>
-              {feedback?.summary?.slice(0, 110) || 'Objective speech analysis calculated from your audio sample.'}...
+            <h2>{score?.level || 'Speech'} Analysis Report</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '460px' }}>
+              {feedback?.summary?.slice(0, 130) || 'Objective speech analysis calculated from your audio sample.'}
+              {feedback?.summary?.length > 130 ? '...' : ''}
             </p>
 
-            <div className="subscores-bar-wrap">
-              <div className="subscore-item">
-                <span>Pacing:</span>
-                <span className="subscore-value">{score?.subscores?.pacing || 25}/30</span>
+            {score?.subscores && (
+              <div className="subscores-bar-wrap">
+                <div className="subscore-item">
+                  <span>Pacing:</span>
+                  <span className="subscore-value">{score.subscores.pacing ?? '-'}/30</span>
+                </div>
+                <div className="subscore-item">
+                  <span>Fillers:</span>
+                  <span className="subscore-value">{score.subscores.fillers ?? '-'}/30</span>
+                </div>
+                <div className="subscore-item">
+                  <span>Flow:</span>
+                  <span className="subscore-value">{score.subscores.flow ?? '-'}/20</span>
+                </div>
+                <div className="subscore-item">
+                  <span>Vocabulary:</span>
+                  <span className="subscore-value">{score.subscores.vocabulary ?? '-'}/20</span>
+                </div>
               </div>
-              <div className="subscore-item">
-                <span>Fillers:</span>
-                <span className="subscore-value">{score?.subscores?.fillers || 25}/30</span>
-              </div>
-              <div className="subscore-item">
-                <span>Flow:</span>
-                <span className="subscore-value">{score?.subscores?.flow || 18}/20</span>
-              </div>
-              <div className="subscore-item">
-                <span>Vocabulary:</span>
-                <span className="subscore-value">{score?.subscores?.vocabulary || 16}/20</span>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -85,9 +204,13 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
             <span>Export Report</span>
           </button>
 
-          <button className="btn btn-primary" onClick={onReset} title="Upload or record a new speech">
+          <button
+            className="btn btn-primary"
+            onClick={isHistoryView && onBackToHistory ? onBackToHistory : onReset}
+            title={isHistoryView ? 'Return to saved sessions' : 'Upload or record a new speech'}
+          >
             <RotateCcw size={16} />
-            <span>Analyze Another</span>
+            <span>{isHistoryView ? 'All Sessions' : 'Analyze Another'}</span>
           </button>
         </div>
       </div>
@@ -106,7 +229,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
               controls
               preload="metadata"
               src={audioUrl}
-              style={{ width: '100%', filter: 'invert(0.9) hue-rotate(180deg)' }}
+              style={{ width: '100%', filter: 'var(--audio-filter)' }}
               onError={(e) => {
                 const err = e.currentTarget?.error;
                 console.warn('Dashboard audio playback error:', err);
@@ -187,7 +310,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
         {/* Filler Word Distribution */}
         <div className="glass-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <BarChart3 size={18} style={{ color: '#FBBF24' }} />
+            <BarChart3 size={18} style={{ color: 'var(--status-warning-text)' }} />
             <h4 style={{ fontSize: '1.05rem' }}>Filler Word Distribution</h4>
           </div>
 
@@ -198,10 +321,10 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                 return (
                   <div key={word}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 600, color: '#FDE68A' }}>"{word}"</span>
+                      <span style={{ fontWeight: 600, color: 'var(--status-warning-text)' }}>"{word}"</span>
                       <span style={{ color: 'var(--text-muted)' }}>{count} time{count > 1 ? 's' : ''}</span>
                     </div>
-                    <div style={{ height: '6px', background: 'rgba(255,255,255,0.06)', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ height: '6px', background: 'var(--bg-surface-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
                       <div
                         style={{
                           height: '100%',
@@ -216,7 +339,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
               })}
             </div>
           ) : (
-            <p style={{ fontSize: '0.88rem', color: '#34D399' }}>
+            <p style={{ fontSize: '0.88rem', color: 'var(--status-success-text)' }}>
               ✓ No filler words detected! Excellent vocal clarity and discipline.
             </p>
           )}
@@ -225,7 +348,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
         {/* Repetitions & Frequent Content Words */}
         <div className="glass-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <Repeat size={18} style={{ color: '#A5B4FC' }} />
+            <Repeat size={18} style={{ color: 'var(--text-accent)' }} />
             <h4 style={{ fontSize: '1.05rem' }}>Frequent Words & Repetitions</h4>
           </div>
 
@@ -241,10 +364,10 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                     style={{
                       padding: '4px 10px',
                       borderRadius: 'var(--radius-sm)',
-                      background: 'rgba(255, 255, 255, 0.05)',
+                      background: 'var(--bg-surface-subtle)',
                       border: '1px solid var(--border-subtle)',
                       fontSize: '0.82rem',
-                      color: '#E2E8F0',
+                      color: 'var(--text-body)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px'
@@ -253,8 +376,8 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                     <span>{word}</span>
                     <span style={{
                       fontSize: '0.7rem',
-                      background: 'rgba(99, 102, 241, 0.3)',
-                      color: '#C7D2FE',
+                      background: 'var(--bg-accent-soft)',
+                      color: 'var(--text-accent-strong)',
                       padding: '1px 5px',
                       borderRadius: '4px'
                     }}>
@@ -271,8 +394,8 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
           )}
 
           {repetitions?.consecutive_repeats_count > 0 && (
-            <div style={{ marginTop: '16px', padding: '10px', background: 'rgba(239, 68, 68, 0.1)', borderRadius: 'var(--radius-sm)' }}>
-              <span style={{ fontSize: '0.8rem', color: '#FCA5A5', fontWeight: 600 }}>
+            <div style={{ marginTop: '16px', padding: '10px', background: 'var(--danger-bg)', borderRadius: 'var(--radius-sm)' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--status-danger-text)', fontWeight: 600 }}>
                 Stammered word pairs: {Object.keys(repetitions.consecutive_repeats).join(', ')}
               </span>
             </div>
@@ -311,7 +434,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '8px 12px',
-                    background: 'rgba(255, 255, 255, 0.03)',
+                    background: 'var(--bg-surface-subtle)',
                     border: '1px solid var(--border-subtle)',
                     borderRadius: 'var(--radius-sm)',
                     fontSize: '0.85rem',
@@ -320,7 +443,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontWeight: 700, color: '#FDE68A', background: 'rgba(245, 158, 11, 0.2)', padding: '2px 8px', borderRadius: '4px' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--highlight-filler-text)', background: 'var(--highlight-filler-bg)', padding: '2px 8px', borderRadius: '4px' }}>
                       "{occ.word}"
                     </span>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
@@ -335,7 +458,7 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
             </div>
           </div>
         ) : (
-          <div style={{ padding: '12px', background: 'rgba(16, 185, 129, 0.08)', borderRadius: 'var(--radius-sm)', marginBottom: '16px', fontSize: '0.85rem', color: '#6EE7B7' }}>
+          <div style={{ padding: '12px', background: 'var(--success-bg)', borderRadius: 'var(--radius-sm)', marginBottom: '16px', fontSize: '0.85rem', color: 'var(--status-success-text)' }}>
             ✓ No matches found in transcript for active filler vocabulary. (If fillers were spoken, check whether Whisper recognized them in the transcript above).
           </div>
         )}
@@ -353,9 +476,9 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
                     fontSize: '0.75rem',
                     padding: '2px 8px',
                     borderRadius: '4px',
-                    background: 'rgba(255, 255, 255, 0.03)',
+                    background: 'var(--bg-surface-subtle)',
                     color: 'var(--text-muted)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)'
+                    border: '1px solid var(--border-subtle)'
                   }}
                 >
                   {w}
@@ -372,12 +495,13 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
         transcript={transcript}
         analysis={analysis}
         onFeedbackUpdated={onFeedbackUpdated}
+        allowRegenerate={!isHistoryView}
       />
 
       {/* Bottom Practice Again CTA */}
-      <div style={{ textAlign: 'center', marginTop: '40px', padding: '30px', background: 'rgba(255,255,255,0.02)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
+      <div style={{ textAlign: 'center', marginTop: '40px', padding: '30px', background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
         <h3 style={{ fontSize: '1.3rem', marginBottom: '8px' }}>
-          Ready for your next speaking round?
+          {isHistoryView ? 'Want to practice another round?' : 'Ready for your next speaking round?'}
         </h3>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '18px' }}>
           Practice makes perfect. Implement the advice above and measure your progress.
@@ -387,6 +511,31 @@ export default function Dashboard({ result, audioUrl, onReset, onFeedbackUpdated
           <span>Analyze Another Speech Recording</span>
         </button>
       </div>
+
+      {confirmDelete && (
+        <div className="modal-overlay" onClick={() => setConfirmDelete(false)}>
+          <div className="modal-content" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+              <div className="confirm-icon-wrap">
+                <AlertTriangle size={20} />
+              </div>
+              <h3 style={{ fontSize: '1.2rem' }}>Delete Speech Session?</h3>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginBottom: '22px' }}>
+              This will permanently delete "{historySession?.title}" and its saved analysis report.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={handleConfirmDelete}>
+                <Trash2 size={14} />
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

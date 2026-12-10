@@ -63,7 +63,7 @@ export default function ProcessingView() {
                 <div style={{
                   fontWeight: 600,
                   fontSize: '0.95rem',
-                  color: isActive ? '#FFFFFF' : isDone ? '#E2E8F0' : 'var(--text-muted)'
+                  color: isActive ? 'var(--text-primary)' : isDone ? 'var(--text-body)' : 'var(--text-muted)'
                 }}>
                   {step.title}
                 </div>
